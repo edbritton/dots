@@ -91,7 +91,7 @@ space_step() {
 }
 
 focus_active_space() {
-  if ! target=$(/Users/ted/Code/Kanpai/.build/debug/kanpai info spaces active "$1" 2>/dev/null); then
+  if ! target=$(kanpai info spaces active "$1" 2>/dev/null); then
     skhd -k "ctrl - 1"
     return
   fi
@@ -105,14 +105,14 @@ focus_active_space() {
   if [ "$target" -le "$DIRECT_MAX" ]; then
     skhd -k "ctrl - $target"
     sleep 0.3
-    if [ "$(/Users/ted/Code/Kanpai/.build/debug/kanpai info spaces current)" = "$target" ]; then
+    if [ "$(kanpai info spaces current)" = "$target" ]; then
       return
     fi
   fi
 
   if [ "$target" -gt "$DIRECT_MAX" ]; then
     space_step "$target"
-    if [ "$(/Users/ted/Code/Kanpai/.build/debug/kanpai info spaces current)" = "$target" ]; then
+    if [ "$(kanpai info spaces current)" = "$target" ]; then
       return
     fi
   fi

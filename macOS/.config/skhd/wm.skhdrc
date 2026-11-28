@@ -2,7 +2,7 @@
 # Kanpai edition
 
 # Kanpai auto-arrange
-fn - k : kanpai action apply --do
+fn - k : if [[ "$(kanpai info windows --count --appnames)" == $'1\nYouTube' ]]; then kanpai move centre; else kanpai action apply --do; fi
 
 # square and centre this window
 fn + ctrl + lalt - c : kanpai move centre
