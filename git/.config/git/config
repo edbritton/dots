@@ -9,7 +9,8 @@
 	helper = !/usr/bin/gh auth git-credential
 [alias]
   #serve = !git daemon --reuseaddr --verbose --base-path=. --export-all ./.git
-  unstage = reset HEAD
+  stage = add --
+  unstage = reset HEAD --
   lol = log --oneline --abbrev-commit --graph --decorate
   #branches = !git-branches
   st = status -bs
