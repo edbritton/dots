@@ -8,6 +8,7 @@
 	helper = 
 	helper = !/usr/bin/gh auth git-credential
 [alias]
+  pp = !git pull && git push && git status -bs
   #serve = !git daemon --reuseaddr --verbose --base-path=. --export-all ./.git
   stage = add --
   unstage = reset HEAD --
