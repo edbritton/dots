@@ -23,7 +23,7 @@ fn - c [
 ]
 
 lcmd - return [
-  * : { lsappinfo info -n "Terminal" 2>/dev/null | grep -q . && osascript -e 'tell app "Terminal" to do script "" activate'; } || open -a "Terminal"
+  * : osascript -e 'tell app "Terminal" to do script "" activate'
   "Terminal" : skhd -k "cmd - n"
 ]
 shift + lcmd - return [
