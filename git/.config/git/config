@@ -12,6 +12,8 @@
   #serve = !git daemon --reuseaddr --verbose --base-path=. --export-all ./.git
   stage = add --
   unstage = reset HEAD --
+  undo = reset HEAD~1
+  last = log --oneline -1 HEAD --stat
   lol = log --oneline --abbrev-commit --graph --decorate
   #branches = !git-branches
   st = status -bs
