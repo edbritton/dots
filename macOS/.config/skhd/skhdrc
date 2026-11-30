@@ -37,12 +37,13 @@ shift + lalt + lcmd - m : open -a "Mail"
 shift + lcmd - o        : open "obsidian://open?vault=standup"
 shift + lcmd - y        : open -a "YouTube"
 
-lcmd - n -> : sleep 1 && kanpai action apply --do
-lcmd - t -> : sleep 1 && kanpai action apply --do
+lcmd - n -> : sh ~/.config/kanpai/on_open_close.sh open
+lcmd - t -> : sh ~/.config/kanpai/on_open_close.sh open
 lcmd - w -> [
   "Snapmaker Orca" : cmd - q
-  * : sleep 1 && kanpai autoquit && { if [[ "$(kanpai info windows --count --appnames)" == $'1\nYouTube' ]]; then kanpai move centre; else kanpai action apply --do; fi; } && [ "$(kanpai info windows --count)" -eq 0 ] && sh ~/.config/kanpai/change_space.sh prev
+  * : sh ~/.config/kanpai/on_open_close.sh close
 ]
+lcmd - q -> : sh ~/.config/kanpai/on_open_close.sh close
 
 # cycle screen resolution
 lcmd - 0x2C : displayplacer id:1\ mode:$(displayplacer list | sed -n '/current mode/{s/.*mode 4.*/5/;s/.*mode 5.*/4/;p;q;}')

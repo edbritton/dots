@@ -92,6 +92,7 @@ space_step() {
 
 focus_active_space() {
   if ! target=$(kanpai info spaces active "$1" 2>/dev/null); then
+    echo "Failed to find good space."
     skhd -k "ctrl - 1"
     return
   fi
@@ -103,6 +104,7 @@ focus_active_space() {
   esac
 
   if [ "$target" -le "$DIRECT_MAX" ]; then
+    echo "Moving direclty to space $target."
     skhd -k "ctrl - $target"
     sleep 0.3
     if [ "$(kanpai info spaces current)" = "$target" ]; then
@@ -111,6 +113,7 @@ focus_active_space() {
   fi
 
   if [ "$target" -gt "$DIRECT_MAX" ]; then
+    echo "Moving incrementally to space $target."
     space_step "$target"
     if [ "$(kanpai info spaces current)" = "$target" ]; then
       return
