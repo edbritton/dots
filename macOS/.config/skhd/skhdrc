@@ -22,6 +22,7 @@ fn - c [
   "U1" : open -a "U1" "http://192.168.8.71/webcam/player"
 ]
 
+fn - s : open -a "Digital Rain" && sleep 0.3 && skhd -k "fn - f"
 lcmd - return [
   * : osascript -e 'tell app "Terminal" to do script "" activate'
   "Terminal" : skhd -k "cmd - n"
@@ -40,7 +41,7 @@ shift + lcmd - y        : open -a "YouTube"
 lcmd - n -> : sh ~/.config/kanpai/on_open_close.sh open
 lcmd - t -> : sh ~/.config/kanpai/on_open_close.sh open
 lcmd - w -> [
-  "Snapmaker Orca" : cmd - q
+  "Snapmaker Orca" : skhd -k "cmd - q"
   * : sh ~/.config/kanpai/on_open_close.sh close
 ]
 lcmd - q -> : sh ~/.config/kanpai/on_open_close.sh close
