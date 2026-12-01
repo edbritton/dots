@@ -1,17 +1,17 @@
-| APP       | MACOS              | LINUX              |
-|-----------|:------------------:|:------------------:|
-| bat       | :white_check_mark: | :white_check_mark: |
-| cliamp    | :white_check_mark: | :white_check_mark: |
-| git       | :white_check_mark: | :white_check_mark: |
-| AutoRaise | :white_check_mark: |        :x:         |
-| skhd      | :white_check_mark: |        :x:         |
-| nvim      | :white_check_mark: | :white_check_mark: |
-| omarchy   |        :x:         | :white_check_mark: |
-| opencode  | :white_check_mark: | :white_check_mark: |
-| openscad  | :white_check_mark: | :white_check_mark: |
-| zsh       | :white_check_mark: | :white_check_mark: |
+# dotfiles
 
-NB: zsh configs live in macOS directory
+| APP       | MACOS | LINUX |
+|-----------|:-----:|:-----:|
+| bat       |  ✅   |  ✅   |
+| cliamp    |  ✅   |  ✅   |
+| git       |  ✅   |  ✅   |
+| AutoRaise |  ✅   |  ❌   |
+| skhd      |  ✅   |  ❌   |
+| nvim      |  ✅   |  ✅   |
+| omarchy   |  ❌   |  ✅   |
+| opencode  |  ✅   |  ✅   |
+| openscad  |  ✅   |  ✅   |
+| zsh       |  ✅   |  ✅   |
 
 Omakos
 ------
