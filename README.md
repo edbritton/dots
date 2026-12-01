@@ -1,3 +1,17 @@
+| APP       | MACOS              | LINUX              |
+|-----------|:------------------:|:------------------:|
+| bat       | :white_check_mark: | :white_check_mark: |
+| cliamp    | :white_check_mark: | :white_check_mark: |
+| git       | :white_check_mark: | :white_check_mark: |
+| AutoRaise | :white_check_mark: |        :x:         |
+| skhd      | :white_check_mark: |        :x:         |
+| nvim      | :white_check_mark: | :white_check_mark: |
+| omarchy   |        :x:         | :white_check_mark: |
+| opencode  | :white_check_mark: | :white_check_mark: |
+| openscad  | :white_check_mark: | :white_check_mark: |
+| zsh       | :white_check_mark: | :white_check_mark: |
+
+
 Omakos
 ------
 
@@ -8,12 +22,7 @@ Personal macOS setup. Includes these dots, sets system preferences, and installs
 
 ### Window management
 
-Yabai will stop managing a window if it is the only one visible in the space.  
-
-- <kbd>fn + Y</kbd> toggle Yabai globally
-- <kbd>lalt + T</kbd> toggle tiling for current window
-- <kbd>fn + lalt + T</kbd> toggle tiling for current space
-
+Work in progress.
 
 **macOS built-in window management bindings**:
 
@@ -29,9 +38,3 @@ After install, creating a file `/etc/pam.d/sudo_local` requires manual creation,
 ```bash
 brew bundle --file=~/.brews
 ```
-
-
-Other possible tweaks
----------------------
-
-- <https://github.com/m4rkw/macos-corner-fix>
