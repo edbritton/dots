@@ -26,9 +26,6 @@ alias lzd='lazydocker'
 
 alias lzg='lazygit'
 alias g='git'
-alias gcad='git commit -a --amend'
-alias gcam='git commit -am'
-alias gcm='git commit -m'
 
 if command -v eza &>/dev/null; then
   alias ls='eza -lh --group-directories-first --icons=auto'
