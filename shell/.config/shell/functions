@@ -1,3 +1,12 @@
+ssh() {
+  command ssh "$@"
+  local rc=$?
+  if [[ -t 0 && -t 1 ]]; then
+    sh ~/.config/shell/banner.sh "$(system_profiler SPHardwareDataType 2>/dev/null | sed -n 's/^.*Model Name: \(.*\)$/\1/p')" && print "Welcome back"
+  fi
+  return $rc
+}
+
 # Measure WAN speed with networkQuality and plot it against familiar markers
 speedtest() {
   if ! command -v networkQuality >/dev/null; then
