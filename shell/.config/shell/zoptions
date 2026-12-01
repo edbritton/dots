@@ -1,13 +1,48 @@
-zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}' 'r:|=* l:|=*'
-zstyle ':completion:*' file-list all
-zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
+# ENVIRONMENT
+export VISUAL="$EDITOR"
+typeset -U path PATH
+export KEYTIMEOUT=1
 
-setopt AUTO_CD
-#setopt MENU_COMPLETE
-setopt AUTO_MENU
-
-setopt COMPLETE_IN_WORD
-setopt ALWAYS_TO_END
-
-setopt HIST_IGNORE_ALL_DUPS
+# HISTORY
+setopt SHARE_HISTORY
+setopt EXTENDED_HISTORY
+setopt HIST_IGNORE_ALL_DUPS HIST_SAVE_NO_DUPS HIST_FIND_NO_DUPS
+setopt HIST_EXPIRE_DUPS_FIRST HIST_REDUCE_BLANKS
+setopt HIST_VERIFY
 setopt HIST_IGNORE_SPACE
+
+# COMPLETION
+zmodload zsh/complist
+autoload -Uz compinit && compinit
+setopt AUTO_MENU COMPLETE_IN_WORD ALWAYS_TO_END LIST_PACKED
+zstyle ':completion:*' menu select
+zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}' 'r:|=* l:|=*'
+export LS_COLORS='di=1;34:ln=35:so=32:pi=33:ex=31:bd=34;46:cd=34;43:su=30;41:sg=30;46'
+zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}
+zstyle ':completion:*' use-cache on
+zstyle ':completion:*' cache-path "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompcache"
+zstyle ':completion:*' group-name ''
+zstyle ':completion:*:descriptions' format '%F{yellow}-- %d --%f'
+bindkey -M menuselect 'h' vi-backward-char
+bindkey -M menuselect 'j' vi-down-line-or-history
+bindkey -M menuselect 'k' vi-up-line-or-history
+bindkey -M menuselect 'l' vi-forward-char
+
+# OPTIONS AND KEYMAP
+bindkey -v
+setopt AUTO_CD
+setopt INTERACTIVE_COMMENTS
+setopt EXTENDED_GLOB
+setopt CORRECT
+
+# KEY BINDINGS
+autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
+zle -N up-line-or-beginning-search
+zle -N down-line-or-beginning-search
+bindkey '^[[A' up-line-or-beginning-search
+bindkey '^[[B' down-line-or-beginning-search
+bindkey '^[OA' up-line-or-beginning-search
+bindkey '^[OB' down-line-or-beginning-search
+
+# TOOLS
+autoload -U zmv
