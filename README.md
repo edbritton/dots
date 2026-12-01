@@ -11,6 +11,7 @@
 | openscad  | :white_check_mark: | :white_check_mark: |
 | zsh       | :white_check_mark: | :white_check_mark: |
 
+NB: zsh configs live in macOS directory
 
 Omakos
 ------
