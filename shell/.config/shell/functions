@@ -2,7 +2,11 @@ ssh() {
   command ssh "$@"
   local rc=$?
   if [[ -t 0 && -t 1 ]]; then
-    sh ~/.config/shell/banner.sh "$(system_profiler SPHardwareDataType 2>/dev/null | sed -n 's/^.*Model Name: \(.*\)$/\1/p')" && print "Welcome back"
+    if [[ "$(uname)" == "Darwin" ]]; then
+      sh ~/.config/shell/banner.sh "$(system_profiler SPHardwareDataType 2>/dev/null | sed -n 's/^.*Model Name: \(.*\)$/\1/p')" && echo "Welcome back"
+    else
+      sh ~/.config/shell/banner.sh "Framework 13" && echo "Welcome back"
+    fi
   fi
   return $rc
 }
