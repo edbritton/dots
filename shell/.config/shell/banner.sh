@@ -88,7 +88,12 @@ for char in $(echo "$input" | grep -o .); do
 done
 
 # repeating echo for cross compatibility issue
-echo "\033[34m$r1\033[0m"
-echo "\033[34m$r2\033[0m"
-echo "\033[34m$r3\033[0m"
-echo "\033[34m$r4\033[0m"
+# echo "\033[34m$r1\033[0m"
+# echo "\033[34m$r2\033[0m"
+# echo "\033[34m$r3\033[0m"
+# echo "\033[34m$r4\033[0m"
+
+printf '\033[34m%s\033[0m\n' "$r1"
+printf '\033[34m%s\033[0m\n' "$r2"
+printf '\033[34m%s\033[0m\n' "$r3"
+printf '\033[34m%s\033[0m\n' "$r4"
