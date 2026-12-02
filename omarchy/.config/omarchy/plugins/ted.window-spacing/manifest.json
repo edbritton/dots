@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "ted.window-spacing",
+  "name": "Window Spacing",
+  "version": "1.0.0",
+  "author": "ted",
+  "license": "MIT",
+  "description": "macOS-style corner rounding, per-edge window padding, gaps between windows, and internal fullscreen for chosen app classes.",
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Window Spacing",
+    "description": "Corner style (off/circle/squircle/macOS), screen padding per edge, gaps between windows, and internal fullscreen apps",
+    "category": "Appearance",
+    "defaultSection": "right",
+    "allowMultiple": false
+  }
+}

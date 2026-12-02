@@ -1,0 +1,99 @@
+#!/bin/bash
+
+discover_hosts() {
+    local hosts=()
+    
+    if [[ "$(uname)" == "Darwin" ]]; then
+        local tmpfile
+        tmpfile=$(mktemp)
+        
+        (dns-sd -B _ssh._tcp . 2>&1 & DNS_PID=$!; sleep 4; kill $DNS_PID 2>/dev/null) | grep 'Add' | awk -F'_ssh._tcp.' '{sub(/^[[:space:]]+/, "", $2); gsub(/ /, "-", $2); print $2}' | tr -d "$(printf '\xe2\x80\x99')" | sed 's/[[:space:]]*$//' > "$tmpfile"
+        
+        while IFS= read -r instance; do
+            [[ -z "$instance" ]] && continue
+            local ip
+            ip=$(ping -c1 -W1 "${instance}.local" 2>&1 | grep 'PING' | awk '{print $3}' | tr -d '()')
+            if [[ -n "$ip" ]]; then
+                local key="${instance}:${ip}"
+                if [[ ! " ${hosts[*]} " =~ " ${key} " ]]; then
+                    hosts+=("$key")
+                fi
+            fi
+        done < "$tmpfile"
+        
+        rm -f "$tmpfile"
+    else
+        local current_hostname=""
+        local current_addr=""
+        
+        while IFS= read -r line; do
+            if [[ $line =~ ^=\ .*\ IPv4\  ]]; then
+                current_hostname=""
+                current_addr=""
+            elif [[ $line =~ hostname\ =\ \[([^\]]+)\] ]]; then
+                current_hostname="${BASH_REMATCH[1]}"
+            elif [[ $line =~ address\ =\ \[([^\]]+)\] ]]; then
+                current_addr="${BASH_REMATCH[1]}"
+                if [[ -n "$current_hostname" && -n "$current_addr" ]]; then
+                    local friendly="${current_hostname%.local}"
+                    local key="${friendly}:${current_addr}"
+                    if [[ ! " ${hosts[*]} " =~ " ${key} " ]]; then
+                        hosts+=("$key")
+                    fi
+                fi
+            fi
+        done < <(timeout 5 avahi-browse -r _ssh._tcp 2>/dev/null || true)
+    fi
+    
+    printf '%s\n' "${hosts[@]}"
+}
+
+echo "Discovering SSH hosts on network..."
+hosts=()
+while IFS= read -r host; do
+    hosts+=("$host")
+done < <(discover_hosts)
+
+if [[ ${#hosts[@]} -gt 0 ]]; then
+    echo ""
+    echo "Discovered hosts:"
+    echo ""
+    for i in "${!hosts[@]}"; do
+        IFS=':' read -r name addr <<< "${hosts[$i]}"
+        echo "  $((i+1))) $name ($addr)"
+    done
+    echo "  $(( ${#hosts[@]} + 1 ))) Manual entry"
+    echo ""
+    read -p "Select host (1-$(( ${#hosts[@]} + 1 ))): " selection
+    
+    if [[ "$selection" -ge 1 && "$selection" -le ${#hosts[@]} ]]; then
+        idx=$((selection - 1))
+        IFS=':' read -r name addr <<< "${hosts[$idx]}"
+        host_name="$name"
+        host_addr="$addr"
+        read -p "User: " user
+    else
+        read -p "Friendly name: " host_name
+        read -p "Host address: " host_addr
+        read -p "User: " user
+    fi
+else
+    read -p "Friendly name: " host_name
+    read -p "Host address: " host_addr
+    read -p "User: " user
+fi
+
+echo ""
+echo "Setting up SSH for $host_name ($user@$host_addr)..."
+ssh-keygen -f ~/.ssh/$host_name
+ssh-copy-id -i ~/.ssh/$host_name.pub $user@$host_addr
+
+cat >> ~/.ssh/config << EOF
+Host $host_name
+  HostName $host_addr
+  User $user
+  IdentityFile ~/.ssh/$host_name
+  StrictHostKeyChecking ask
+EOF
+
+echo "Done!"
