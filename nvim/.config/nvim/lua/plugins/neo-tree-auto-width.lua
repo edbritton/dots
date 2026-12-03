@@ -10,16 +10,24 @@ end
 
 local function is_file(buf)
   buf = buf or vim.api.nvim_get_current_buf()
-  if not vim.api.nvim_buf_is_valid(buf) then return false end
-  if vim.bo[buf].buftype ~= "" then return false end
+  if not vim.api.nvim_buf_is_valid(buf) then
+    return false
+  end
+  if vim.bo[buf].buftype ~= "" then
+    return false
+  end
   if vim.bo[buf].filetype == "snacks_dashboard" or vim.bo[buf].filetype == "neo-tree" then
     return false
   end
   -- neo-tree's own buffers are named "neo-tree <source> [n]"; match that raw
   -- name, not the resolved path, so real files containing "neo-tree" work.
   local raw = vim.fn.bufname(buf)
-  if raw == "" or raw:match("^neo%-tree ") then return false end
-  if vim.api.nvim_buf_get_name(buf):match("^%a[%w+.-]*://") then return false end
+  if raw == "" or raw:match("^neo%-tree ") then
+    return false
+  end
+  if vim.api.nvim_buf_get_name(buf):match("^%a[%w+.-]*://") then
+    return false
+  end
   return true
 end
 
@@ -36,7 +44,9 @@ local function has_file_window()
 end
 
 local function show_tree()
-  if tree_win() or vim.o.columns < WIDE or not has_file_window() then return end
+  if tree_win() or vim.o.columns < WIDE or not has_file_window() then
+    return
+  end
   require("neo-tree.command").execute({
     action = "show",
     source = "filesystem",
@@ -52,13 +62,16 @@ end
 
 return {
   "nvim-neo-tree/neo-tree.nvim",
+  opts = { close_if_last_window = true },
   init = function()
     local group = vim.api.nvim_create_augroup("NeoTreeAutoWidth", { clear = true })
 
     vim.api.nvim_create_autocmd("BufWinEnter", {
       group = group,
       callback = function()
-        if vim.fn.getcmdtype() ~= "" then return end
+        if vim.fn.getcmdtype() ~= "" then
+          return
+        end
         vim.schedule(show_tree)
       end,
     })
@@ -67,13 +80,21 @@ return {
       group = group,
       callback = function()
         vim.schedule(function()
-          if vim.o.columns >= WIDE then show_tree() else hide_tree() end
+          if vim.o.columns >= WIDE then
+            show_tree()
+          else
+            hide_tree()
+          end
         end)
       end,
     })
 
     vim.schedule(function()
-      if vim.o.columns >= WIDE then show_tree() else hide_tree() end
+      if vim.o.columns >= WIDE then
+        show_tree()
+      else
+        hide_tree()
+      end
     end)
   end,
 }
