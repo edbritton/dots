@@ -3,6 +3,11 @@ local inactive_border_color = "rgba(22222200)"
 
 o.launch_on_start("hyprsunset")
 
+hl.window_rule({
+  match = { workspace = "w[1]" },
+  border_color = "rgba(00000000)"
+})
+
 hl.config({
   general = {
     gaps_in = 3,
@@ -23,8 +28,8 @@ hl.config({
   },
 
   decoration = {
-    rounding = 10,
-    rounding_power = 5.0,
+    rounding = 16,
+    rounding_power = 3.0,
     -- screen_shader = "~/Downloads/green.frag",
   },
   -- input = {
