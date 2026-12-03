@@ -8,6 +8,14 @@ hl.window_rule({
   border_color = "rgba(00000000)"
 })
 
+hl.animation({
+  leaf = "workspaces",
+  enabled = true,
+  speed = 8,
+  spring = "default",
+  style = "slidefade 80%"
+})
+
 hl.config({
   general = {
     gaps_in = 3,
