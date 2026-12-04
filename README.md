@@ -6,7 +6,7 @@
 | git       |  ✅   |  ✅   |
 | AutoRaise |  ✅   |  ❌   |
 | skhd      |  ✅   |  ❌   |
-| [nvim]    |  ✅   |  ✅   |
+| nvim      |  ✅   |  ✅   |
 | omarchy   |  ❌   |  ✅   |
 | opencode  |  ✅   |  ✅   |
 | openscad  |  ✅   |  ✅   |
