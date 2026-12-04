@@ -1,11 +1,8 @@
-alias ..='cd ..' # zsh: setopt autocd replaces this
+alias ..='cd ..'
 alias ...='cd ../..'
 alias ....='cd ../../..'
 
 alias diff='diff --color=auto'
-
-alias decompress='tar -xzf'
-compress() { tar -czf "${1%/}.tar.gz" "${1%/}"; }
 
 if command -v fzf &>/dev/null; then
   alias eff='$EDITOR "$(ff)"'
@@ -20,6 +17,10 @@ if [[ "$(uname)" == "Darwin" ]]; then
   alias lzc='lazycontainer'
   alias lazydocker='lzc'
 fi
+
+rm() {
+  command rm -v "$@" 2>&1 | nl -w2 -s". "
+}
 
 alias d='docker'
 alias lzd='lazydocker'

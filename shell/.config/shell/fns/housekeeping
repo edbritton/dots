@@ -1,0 +1,9 @@
+cleanup() {
+  if [ -x /opt/homebrew/bin/brew ]; then
+    brew cleanup --prune=all
+  fi
+
+  if [ -x /usr/bin/pacman ]; then
+    pacman -Qdtq && sudo pacman -Rns $(pacman -Qdtq) || echo "No orphaned dependancies to prune."
+  fi
+}
