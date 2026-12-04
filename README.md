@@ -2,7 +2,6 @@
 
 | APP       | MACOS | LINUX |
 |-----------|:-----:|:-----:|
-| bat       |  ✅   |  ✅   |
 | cliamp    |  ✅   |  ✅   |
 | git       |  ✅   |  ✅   |
 | AutoRaise |  ✅   |  ❌   |
