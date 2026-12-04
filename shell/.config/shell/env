@@ -5,3 +5,4 @@ else
 fi
 
 export GIT_EDITOR="$EDITOR"
+export BAT_THEME=Dracula
