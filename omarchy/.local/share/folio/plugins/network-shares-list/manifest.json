@@ -1,0 +1,6 @@
+{
+  "folio": 1,
+  "requires": ["gio", "python3"],
+  "poll": { "command": ["./list"], "every": 30 },
+  "view": { "title": "Network", "empty": "No network shares found" }
+}

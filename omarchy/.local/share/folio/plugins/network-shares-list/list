@@ -1,0 +1,7 @@
+#!/bin/sh
+# The main-pane list is the sidebar plugin's --view mode. Pass through args so
+# view items can run --eject via this plugin's folder.
+if [ "$#" -eq 0 ]; then
+  exec "$(dirname "$0")/../network-shares/shares" --view
+fi
+exec "$(dirname "$0")/../network-shares/shares" "$@"

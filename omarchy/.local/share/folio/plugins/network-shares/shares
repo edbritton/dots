@@ -1,0 +1,531 @@
+#!/usr/bin/env python3
+"""Network shares for Folio.
+
+The default output feeds the sidebar: the servers we know about, followed by
+the shares that are mounted right now and an eject action for each one.
+
+``--view`` feeds the main-pane list of every share the plugin can find.
+
+``--eject URL`` unmounts one share through GVfs.
+"""
+
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+from urllib.parse import quote, unquote, urlsplit
+
+
+NETWORK_SCHEMES = {"smb", "sftp", "dav", "davs", "ftp", "afp", "nfs"}
+POLL_HOST = "smb"
+ENUM_TIMEOUT = 3
+POLL_BUDGET = 7.5
+CACHE_TTL = 120
+CACHE_DIR = os.path.join(
+    os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")),
+    "folio",
+    "network-shares",
+)
+
+
+def run(cmd, timeout=ENUM_TIMEOUT):
+    try:
+        p = subprocess.run(
+            cmd,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+        return p.returncode, p.stdout, p.stderr
+    except Exception as exc:
+        return 1, "", str(exc)
+
+
+def host_of(url):
+    try:
+        return (urlsplit(url).hostname or "").lower().rstrip(".")
+    except Exception:
+        return ""
+
+
+def scheme_of(url):
+    try:
+        return (urlsplit(url).scheme or "").lower()
+    except Exception:
+        return ""
+
+
+def norm_url(url):
+    # Canonicalize for dedupe: ignore userinfo, lowercase scheme/host, trim slash.
+    try:
+        p = urlsplit(url.strip())
+        scheme = (p.scheme or "").lower()
+        host = (p.hostname or "").lower().rstrip(".")
+        port = f":{p.port}" if p.port else ""
+        path = (p.path or "").rstrip("/") or "/"
+        return f"{scheme}://{host}{port}{path}"
+    except Exception:
+        return url.rstrip("/").lower()
+
+
+def url_share_name(url):
+    try:
+        parts = [p for p in unquote(urlsplit(url).path).split("/") if p]
+        return parts[0] if parts else ""
+    except Exception:
+        return ""
+
+
+def url_last_name(url):
+    try:
+        parts = [p for p in unquote(urlsplit(url).path).split("/") if p]
+        return parts[-1] if parts else ""
+    except Exception:
+        return ""
+
+
+def avahi_unescape(value):
+    # avahi-browse -p emits bytes as decimal \DDD escapes (e.g. \032 for space).
+    out = bytearray()
+    i = 0
+    b = value.encode("utf-8", errors="ignore")
+    while i < len(b):
+        if b[i] == 92 and i + 3 < len(b) and all(48 <= b[i + j] <= 57 for j in (1, 2, 3)):
+            out.append(int(b[i + 1:i + 4], 10) & 0xFF)
+            i += 4
+        else:
+            out.append(b[i])
+            i += 1
+    try:
+        return out.decode("utf-8", errors="replace")
+    except Exception:
+        return value
+
+
+# Servers, keyed by their primary host. Aliases (IP/hostname) point back here.
+servers = {}
+aliases = {}
+
+
+def ensure_server(host, name=None, address=None, scheme=POLL_HOST):
+    host = (host or "").strip().rstrip(".").lower()
+    address = (address or "").strip().rstrip(".").lower()
+    if not host and address:
+        host = address
+    if not host:
+        return None
+
+    canonical = aliases.get(host) or (aliases.get(address) if address else None)
+    if not canonical:
+        canonical = host
+        servers[canonical] = {
+            "host": host,
+            "name": name or host,
+            "address": address,
+            "scheme": scheme,
+            "aliases": {host},
+            "shares": [],
+            "share_names": set(),
+            "share_urls": set(),
+        }
+        aliases[host] = canonical
+        if address:
+            aliases[address] = canonical
+        return canonical
+
+    server = servers[canonical]
+    # A friendlier name (Avahi/bookmark label) wins over a bare host.
+    if name and (not server["name"] or server["name"] == server["host"] or server["name"] == server.get("address")):
+        server["name"] = name
+    if address and not server.get("address"):
+        server["address"] = address
+    if scheme == POLL_HOST:
+        server["scheme"] = POLL_HOST
+    server["aliases"].add(host)
+    aliases[host] = canonical
+    if address:
+        server["aliases"].add(address)
+        aliases[address] = canonical
+    return canonical
+
+
+def add_share(canonical, name, url, state="Discovered", label=None, key=None):
+    server = servers[canonical]
+    share = (name or "").strip()
+    if not share:
+        share = url_share_name(url) or url_last_name(url)
+    if not share:
+        return
+
+    key = (key or share).casefold()
+    canon = norm_url(url)
+    display = (label or share).strip() or share
+
+    for existing in server["shares"]:
+        if existing["name"].casefold() == key or existing.get("canon") == canon:
+            # Keep the server's own capitalization for a plain share name.
+            if existing["name"].casefold() == key and share.casefold() == key:
+                existing["name"] = share
+            # A mounted share must win so the view can offer eject.
+            if state == "Connected":
+                existing["url"] = url
+                existing["state"] = "Connected"
+                existing["canon"] = canon
+                if label and label != host_of(url):
+                    existing["name"] = display
+            server["share_names"].add(key)
+            server["share_urls"].add(canon)
+            return
+
+    if key in server["share_names"] or canon in server["share_urls"]:
+        return
+
+    server["share_names"].add(key)
+    server["share_urls"].add(canon)
+    server["shares"].append(
+        {
+            "name": display,
+            "share": share,
+            "url": url,
+            "canon": canon,
+            "state": state,
+        }
+    )
+
+
+def add_advertised_servers():
+    # Advertised LAN servers (Avahi).
+    avahi_lines = run(["avahi-browse", "-prt", "-t", "_smb._tcp"], timeout=4)[1].splitlines()
+    resolved = []
+    for line in avahi_lines:
+        # =;iface;proto;name;type;domain;hostname;address;port;txt
+        if not line.startswith("="):
+            continue
+        p = line.split(";")
+        if len(p) < 9:
+            continue
+        _status, _iface, proto, svcname, _stype, _domain, hostname, addr, _port = p[:9]
+        resolved.append((proto, svcname, hostname, addr))
+
+    # Prefer IPv4 entries to avoid duplicates.
+    resolved.sort(key=lambda r: 0 if r[0] == "IPv4" else 1)
+
+    for _proto, svcname, hostname, addr in resolved:
+        host = (hostname or addr).strip().rstrip(".")
+        if not host:
+            continue
+        name = avahi_unescape(svcname).strip() or host
+        ensure_server(host, name=name, address=addr.strip(), scheme=POLL_HOST)
+
+
+def add_mounted_shares():
+    for line in run(["gio", "mount", "-l"])[1].splitlines():
+        # e.g. "Mount(0): standup on 192.168.8.100 -> smb://ted@192.168.8.100/standup/"
+        if not line.startswith("Mount(") or " -> " not in line:
+            continue
+        left, url = line.split(" -> ", 1)
+        url = url.strip()
+        scheme = scheme_of(url)
+        if scheme not in NETWORK_SCHEMES:
+            continue
+
+        name_host = left.split(": ", 1)[1] if ": " in left else left
+        label = name_host.rsplit(" on ", 1)[0] if " on " in name_host else name_host
+        host = host_of(url)
+        canonical = ensure_server(host, name=host, address=host, scheme=scheme)
+        if canonical:
+            share_name = url_share_name(url) or label
+            display = cached_share_name(host, share_name)
+            add_share(
+                canonical,
+                share_name,
+                url,
+                state="Connected",
+                label=display if display != share_name
+                else label if label and label != host else None,
+            )
+
+
+def add_saved_sources():
+    # Added/saved servers and shares (GTK bookmarks + optional list).
+    def add_saved(url, label=None):
+        url = url.strip()
+        if not url:
+            return
+        scheme = scheme_of(url)
+        if scheme not in NETWORK_SCHEMES:
+            return
+        host = host_of(url)
+        if not host:
+            return
+
+        parts = [p for p in unquote(urlsplit(url).path).split("/") if p]
+        canonical = ensure_server(host, name=(label or host).strip(), scheme=scheme)
+        if not canonical:
+            return
+
+        if parts:
+            # A bookmark to a share or a folder in one. A bare share dedupes
+            # against the server's advertised shares; a deeper path is its own.
+            name = parts[0] if len(parts) == 1 else parts[-1]
+            key = parts[0] if len(parts) == 1 else "path:" + norm_url(url)
+            add_share(canonical, name, url, state="Saved", label=label, key=key)
+        elif label:
+            # A bare server: the bookmark's label is its name.
+            servers[canonical]["name"] = label.strip()
+
+    config_home = os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config"))
+    bookmarks = os.path.join(config_home, "gtk-3.0", "bookmarks")
+    if os.path.exists(bookmarks):
+        try:
+            with open(bookmarks, "r", encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    line = line.rstrip("\n")
+                    if not line or line.startswith("#"):
+                        continue
+                    parts = line.split(" ", 1)
+                    add_saved(parts[0], parts[1] if len(parts) > 1 else None)
+        except Exception:
+            pass
+
+    extra = os.path.join(config_home, "folio", "network-shares.list")
+    if os.path.exists(extra):
+        try:
+            with open(extra, "r", encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line or line.startswith("#"):
+                        continue
+                    # Allow "label = url" or "url label".
+                    if "=" in line and "://" not in line.split("=", 1)[0]:
+                        label, url = line.split("=", 1)
+                        add_saved(url.strip(), label.strip())
+                    else:
+                        parts = line.split(None, 1)
+                        add_saved(parts[0], parts[1] if len(parts) > 1 else None)
+        except Exception:
+            pass
+
+
+# Enumerate the shares each SMB server advertises.
+def cache_path(host):
+    digest = hashlib.sha1(host.encode("utf-8")).hexdigest()
+    return os.path.join(CACHE_DIR, digest + ".json")
+
+
+def cached_shares(host):
+    path = cache_path(host)
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if time.time() - float(data.get("at", 0)) < CACHE_TTL:
+            names = data.get("names")
+            if isinstance(names, list):
+                return [str(n) for n in names]
+    except Exception:
+        pass
+    return None
+
+
+def cached_share_name(host, name):
+    """Prefer the server's own capitalization for a mounted share."""
+    for cached in cached_shares(host) or []:
+        if cached.casefold() == name.casefold():
+            return cached
+    return name
+
+
+def save_shares(host, names):
+    try:
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        with open(cache_path(host), "w", encoding="utf-8") as f:
+            json.dump({"at": time.time(), "names": names}, f)
+    except Exception:
+        pass
+
+
+def remaining(deadline):
+    return max(0.0, min(ENUM_TIMEOUT, deadline - time.monotonic()))
+
+
+def list_shares(host, deadline):
+    cached = cached_shares(host)
+    if cached is not None:
+        return cached
+
+    uri = f"smb://{host}/"
+    # Browsing a server root needs a GVfs browse mount. It has no local folder
+    # and never appears in `gio mount -l`, but it is what lets `gio list` show
+    # the server's shares. Folio itself never opens this root.
+    wait = remaining(deadline)
+    if wait <= 0:
+        return []
+    _rc, out, _err = run(["gio", "list", uri], timeout=wait)
+    names = [ln.strip() for ln in out.splitlines() if ln.strip()]
+    if not names:
+        wait = remaining(deadline)
+        if wait <= 0:
+            return []
+        run(["gio", "mount", uri], timeout=wait)
+        wait = remaining(deadline)
+        if wait <= 0:
+            return []
+        _rc, out, _err = run(["gio", "list", uri], timeout=wait)
+        names = [ln.strip() for ln in out.splitlines() if ln.strip()]
+
+    names = [n for n in names if not n.endswith("$") and not n.startswith(".")]
+    save_shares(host, names)
+    return names
+
+
+def add_enumerated_shares(deadline):
+    for server in servers.values():
+        if server["scheme"] != POLL_HOST:
+            continue
+        host = server["host"]
+        # Cached shares are free; an uncached server past the deadline is
+        # skipped this time and picked up on a later poll.
+        for share in list_shares(host, deadline):
+            add_share(
+                server["host"],
+                share,
+                f"smb://{host}/{quote(share, safe='')}/",
+                state="Discovered",
+            )
+
+
+def sorted_servers():
+    return sorted(servers.values(), key=lambda s: (s["name"].casefold(), s["host"]))
+
+
+def server_item(server):
+    host = server["host"]
+    address = server.get("address") or ""
+    subtitle = address if address and address != host else server["scheme"].upper()
+
+    details = [["Host", host]]
+    if address and address != host:
+        details.append(["Address", address])
+    details.append(["State", "Server"])
+
+    return {
+        "id": "server:" + host,
+        "name": server["name"],
+        "icon": "peer",
+        "subtitle": subtitle,
+        "details": details,
+        # A separate, view-only plugin lists the shares. Never let Folio open
+        # a bare SMB root: GVfs gives it an invisible mount with no local
+        # folder, and retries then fail ALREADY_MOUNTED.
+        "open": {"path": "plugin:network-shares-list"},
+    }
+
+
+def share_details(server, share):
+    details = [["Address", share["url"]]]
+    if share["state"] != "Connected":
+        details.append(["Server", server["name"]])
+    details.append(["State", share["state"]])
+    details.append(["Open", "Mounts when disconnected, ejects when connected"])
+    return details
+
+
+def share_item(server, share):
+    connected = share["state"] == "Connected"
+    return {
+        "id": "share:" + norm_url(share["url"]),
+        "name": share["name"],
+        "icon": "folder",
+        "subtitle": server["name"],
+        "details": share_details(server, share),
+        # Open mounts when disconnected (keeps GVfs password prompt) and ejects
+        # when connected. The button label is Folio's generic "Open".
+        "open": {"run": ["./shares", "--eject", share["url"]]} if connected else {"mount": share["url"]},
+    }
+
+
+def mounted_share_item(server, share):
+    item = share_item(server, share)
+    item["id"] = "mount:" + norm_url(share["url"])
+    # Sidebar mounted rows should open the mounted folder. The view keeps the
+    # "Open = eject when connected" behavior.
+    item["open"] = {"mount": share["url"]}
+    return item
+
+
+def sidebar_items():
+    items = []
+    ordered = sorted_servers()
+    for server in ordered:
+        items.append(server_item(server))
+    for server in ordered:
+        mounted = sorted(
+            (share for share in server["shares"] if share["state"] == "Connected"),
+            key=lambda share: share["name"].casefold(),
+        )
+        for share in mounted:
+            items.append(mounted_share_item(server, share))
+    return items
+
+
+def view_items():
+    items = []
+    for server in sorted_servers():
+        shares = sorted(server["shares"], key=lambda share: share["name"].casefold())
+        for share in shares:
+            items.append(share_item(server, share))
+    return items
+
+
+def eject(url):
+    name = url_last_name(url) or url_share_name(url) or host_of(url)
+    if scheme_of(url) not in NETWORK_SCHEMES or not host_of(url):
+        print(json.dumps({"error": ["%1 isn't a network share.", url]}, ensure_ascii=False))
+        return 1
+
+    rc, out, err = run(["gio", "mount", "-u", url], timeout=15)
+    if rc != 0:
+        lines = (err or out).strip().splitlines()
+        if lines:
+            error = lines[-1]
+        else:
+            error = ["Couldn't eject %1.", name]
+        print(json.dumps({"error": error}, ensure_ascii=False))
+        return 1
+
+    print(json.dumps({"notice": ["Ejected %1.", name]}, ensure_ascii=False))
+    return 0
+
+
+def main():
+    args = sys.argv[1:]
+    if args[:1] == ["--eject"]:
+        if len(args) != 2:
+            print(json.dumps({"error": "Usage: shares --eject URL"}, ensure_ascii=False))
+            return 1
+        return eject(args[1])
+
+    view_only = args == ["--view"]
+    if args and not view_only:
+        print(json.dumps({"error": "Usage: shares [--view | --eject URL]"}, ensure_ascii=False))
+        return 1
+
+    poll_start = time.monotonic()
+    add_advertised_servers()
+    add_mounted_shares()
+    add_saved_sources()
+    if view_only:
+        add_enumerated_shares(poll_start + POLL_BUDGET)
+        items = view_items()
+    else:
+        items = sidebar_items()
+
+    print(json.dumps({"items": items}, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

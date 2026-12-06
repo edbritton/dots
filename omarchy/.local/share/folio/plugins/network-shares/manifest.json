@@ -1,0 +1,6 @@
+{
+  "folio": 1,
+  "requires": ["gio", "python3"],
+  "poll": { "command": ["./shares"], "every": 5 },
+  "section": { "title": "Network" }
+}
