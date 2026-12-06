@@ -44,4 +44,14 @@ bindkey '^[OA' up-line-or-beginning-search
 bindkey '^[OB' down-line-or-beginning-search
 
 # TOOLS
-autoload -U zmv
+autoload -U zmv edit-command-line
+zle -N edit-command-line
+bindkey '^x^e' edit-command-line
+
+# ZSH-only aliases
+alias rename='zmv -W'
+alias -s {md,json,yaml}='bat'
+alias -g NE='2>/dev/null'
+alias -g NUL='> /dev/null 2>&1'
+
+hash -d iCloud=~/Library/Mobile\ Documents/com\~apple\~CloudDocs
