@@ -48,6 +48,11 @@ hl.config({
   -- },
 })
 
+hl.bind("Ctrl_L + BACKSPACE", hl.dsp.send_shortcut({
+  mods = "",
+  key = "Delete",
+}))
+
 
 -- hl.gesture({ fingers = 4, direction = "horizontal", action = "workspace" })
 --
