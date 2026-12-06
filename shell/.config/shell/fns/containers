@@ -1,0 +1,14 @@
+_container() {
+  if (( CURRENT == 4 )) && [[ $words[2] == (i|image) && $words[3] == rm ]]; then
+    local -a imgs
+    imgs=(${(f)"$(command container "$words[2]" list 2>/dev/null | sed 1d | awk '{print $1":"$2}')"})
+    if compset -P '*:'; then
+      compadd -Q -- ${${(M)imgs:#${IPREFIX}*}#${IPREFIX}}
+    else
+      compadd -Q -- "${imgs[@]}"
+    fi
+  else
+    _default
+  fi
+}
+compdef _container container
