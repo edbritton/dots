@@ -35,7 +35,7 @@ shift + lalt + lcmd - return : osascript -e 'tell application "Safari" to activa
 shift + lcmd - f        : open -a "Finder"
 shift + lcmd - m        : open -a "Messages"
 shift + lalt + lcmd - m : open -a "Mail"
-shift + lcmd - o        : open "obsidian://open?vault=standup"
+shift + lcmd - o        : if [[ $(osascript -e 'tell application "System Events" to count (every process whose name is "Obsidian")') -eq 0 ]]; then open "obsidian://open?vault=standup" && sleep 1 && skhd -k 'fn - f'; else open "obsidian://open?vault=standup"; fi
 shift + lcmd - y        : open -a "YouTube"
 
 lcmd - n -> : sh ~/.config/kanpai/on_open_close.sh open
