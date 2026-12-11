@@ -7,6 +7,9 @@ fn - k : if [[ "$(kanpai info windows --count --appnames)" == $'1\nYouTube' ]]; 
 # square and centre this window
 fn + ctrl + lalt - c : kanpai move centre
 
+# toggle window gaps
+shift + lcmd - backspace : defaults write com.apple.WindowManager EnableTiledWindowMargins -bool "$([ "$(defaults read com.apple.WindowManager EnableTiledWindowMargins 2>/dev/null || echo 0)" = 1 ] && echo false || echo true)" && if [[ "$(kanpai info windows --count --appnames)" == $'1\nYouTube' ]]; then kanpai move centre; else kanpai action apply --do; fi
+
 ### FOCUS ###
 # focus window in direction
 lcmd - left  : kanpai focus window left
