@@ -49,7 +49,7 @@ zle -N edit-command-line
 bindkey '^x^e' edit-command-line
 
 # ZSH-only aliases
-alias rename='zmv -W'
+alias rename='zmv -Wv'
 alias -s {md,json,yaml}='bat'
 alias -g NE='2>/dev/null'
 alias -g NUL='> /dev/null 2>&1'
