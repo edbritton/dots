@@ -20,13 +20,23 @@ _container__container_refs() {
   compadd -Q -- "${ids[@]}"
 }
 
+_container__container_refs_all() {
+  local -a ids
+  ids=(${(f)"$(command container list --all --quiet 2>/dev/null)"})
+  compadd -Q -- "${ids[@]}"
+}
+
 # Route "container i ..." like "container image ..."
 _container_i() { _container_image "$@"; }
-functions[_container]="${functions[_container]/image|registry|machine|volume|network|system|help/i|image|registry|machine|volume|network|system|help}"
+functions[_container]="${functions[_container]/image\|registry\|machine\|volume\|network\|system\|help/i|image|registry|machine|volume|network|system|help}"
+
+# Route "container rm ..." like "container delete ..." (top-level)
+_container_rm() { _container_delete "$@"; }
+functions[_container]="${functions[_container]/clean\|commit\|copy\|create\|delete\|exec\|export\|inspect\|kill\|list\|logs\|run\|start\|stats\|stop\|prune\|image/clean|commit|copy|create|delete|rm|exec|export|inspect|kill|list|logs|run|start|stats|stop|prune|image}"
 
 # Route "container image rm ..." to Apple's delete handler (Apple schema omits rm alias)
 _container_image_rm() { _container_image_delete "$@"; }
-functions[_container_image]="${functions[_container_image]/delete|inspect|list|load|prune|pull|push|save|tag/delete|rm|inspect|list|load|prune|pull|push|save|tag}"
+functions[_container_image]="${functions[_container_image]/delete\|inspect\|list\|load\|prune\|pull\|push\|save\|tag/delete|rm|inspect|list|load|prune|pull|push|save|tag}"
 
 # Dynamic image-name completion for image delete/rm (overrides Apple's static '*:images:')
 _container_image_delete() {
@@ -45,7 +55,8 @@ _container_image_delete() {
 
 # Dynamic completions layered onto Apple handlers (string-patched; Apple file untouched)
 functions[_container_run]="${functions[_container_run]//:image:/:image:_container__image_refs}"
-functions[_container_stop]="${functions[_container_stop]//\*:container-ids:/\*:container-ids:_container__container_refs}"
+functions[_container_stop]="${functions[_container_stop]//\*:container-ids:/*:container-ids:_container__container_refs}"
+functions[_container_delete]="${functions[_container_delete]//\*:container-ids:/*:container-ids:_container__container_refs_all}"
 
 # Re-register so our (sourced) compdef wins over any earlier one
 (( $+functions[compdef] )) && compdef _container container
