@@ -1,14 +1,41 @@
-_container() {
-  if (( CURRENT == 4 )) && [[ $words[2] == (i|image) && $words[3] == rm ]]; then
-    local -a imgs
-    imgs=(${(f)"$(command container "$words[2]" list 2>/dev/null | sed 1d | awk '{print $1":"$2}')"})
-    if compset -P '*:'; then
-      compadd -Q -- ${${(M)imgs:#${IPREFIX}*}#${IPREFIX}}
-    else
-      compadd -Q -- "${imgs[@]}"
-    fi
+# Overlay for Apple-generated container completion (zcompletion_container).
+# Source Apple schema first; then add dynamic completions on top.
+# Keep Apple file untouched so it can be replaced on upstream updates.
+
+source "${${(%):-%N}:A:h}/zcompletion_container"
+
+_container__image_refs() {
+  local -a imgs
+  imgs=(${(f)"$(command container image list 2>/dev/null | sed 1d | awk '{print $1":"$2}')"})
+  if compset -P '*:'; then
+    compadd -Q -- ${${(M)imgs:#${IPREFIX}*}#${IPREFIX}}
   else
-    _default
+    compadd -Q -- "${imgs[@]}"
   fi
 }
-compdef _container container
+
+# Route "container i ..." like "container image ..."
+_container_i() { _container_image "$@"; }
+functions[_container]="${functions[_container]/image|registry|machine|volume|network|system|help/i|image|registry|machine|volume|network|system|help}"
+
+# Route "container image rm ..." to Apple's delete handler (Apple schema omits rm alias)
+_container_image_rm() { _container_image_delete "$@"; }
+functions[_container_image]="${functions[_container_image]/delete|inspect|list|load|prune|pull|push|save|tag/delete|rm|inspect|list|load|prune|pull|push|save|tag}"
+
+# Dynamic image-name completion for image delete/rm (overrides Apple's static '*:images:')
+_container_image_delete() {
+  local -i ret=1
+  local -ar arg_specs=(
+    '(--all -a)'{--all,-a}'[Delete all images]'
+    '(--force -f)'{--force,-f}'[Ignore errors for images that are not found]'
+    '*:images:_container__image_refs'
+    '--debug[Enable debug output \[environment\: CONTAINER_DEBUG\]]'
+    '--version[Show the version.]'
+    '(-h --help)'{-h,--help}'[Show help information.]'
+  )
+  _arguments -w -s -S : "${arg_specs[@]}" && ret=0
+  return "${ret}"
+}
+
+# Re-register so our (sourced) compdef wins over any earlier one
+(( $+functions[compdef] )) && compdef _container container
