@@ -14,6 +14,12 @@ _container__image_refs() {
   fi
 }
 
+_container__container_refs() {
+  local -a ids
+  ids=(${(f)"$(command container list --quiet 2>/dev/null)"})
+  compadd -Q -- "${ids[@]}"
+}
+
 # Route "container i ..." like "container image ..."
 _container_i() { _container_image "$@"; }
 functions[_container]="${functions[_container]/image|registry|machine|volume|network|system|help/i|image|registry|machine|volume|network|system|help}"
@@ -36,6 +42,10 @@ _container_image_delete() {
   _arguments -w -s -S : "${arg_specs[@]}" && ret=0
   return "${ret}"
 }
+
+# Dynamic completions layered onto Apple handlers (string-patched; Apple file untouched)
+functions[_container_run]="${functions[_container_run]//:image:/:image:_container__image_refs}"
+functions[_container_stop]="${functions[_container_stop]//\*:container-ids:/\*:container-ids:_container__container_refs}"
 
 # Re-register so our (sourced) compdef wins over any earlier one
 (( $+functions[compdef] )) && compdef _container container
